@@ -5,6 +5,9 @@
   + 20 per rejected submission before it. Rejected = anything except
   OK, COMPILATION_ERROR and TESTING. Submissions after the first OK are ignored.
 - penalty_bonus (handicap, e.g. -40) is added once the player has solved something.
+- late_s (late-start handicap) is added to each of the player's solve times, so
+  every solve costs that much more penalty and counts as that much later.
+- one_shot (handicap): the player's first rejected try on a problem loses it.
 - Rank: more solved, then lower penalty, then earlier last OK, else shared place.
   Forfeited players rank below everyone who did not forfeit.
 """
@@ -32,17 +35,20 @@ def window_subs(start: int, players: list[PlayerInput], subs: list[Sub]) -> dict
     return out
 
 
-def icpc_cell(problem: str, subs: list[Sub], start: int) -> Cell:
+def icpc_cell(problem: str, subs: list[Sub], start: int, late_s: int = 0, one_shot: bool = False) -> Cell:
     cell = Cell(problem)
     for s in subs:
         if s.verdict == OK:
-            cell.solved, cell.solved_at = True, s.time
-            cell.minute = (s.time - start) // 60
+            cell.solved, cell.solved_at = True, s.time + late_s
+            cell.minute = (cell.solved_at - start) // 60
             break
         if s.verdict == TESTING:
             cell.pending = True
         elif s.verdict != COMPILATION_ERROR:
             cell.tries += 1
+            if one_shot:
+                cell.locked = True
+                break
     return cell
 
 
@@ -53,7 +59,7 @@ def score_icpc(start: int, players: list[PlayerInput], subs: list[Sub],
     for p in players:
         row = Row(player=p.id, forfeited=p.forfeited)
         for prob in p.problems:
-            cell = icpc_cell(prob, grouped.get((p.id, prob), []), start)
+            cell = icpc_cell(prob, grouped.get((p.id, prob), []), start, p.late_s, p.one_shot)
             row.cells[prob] = cell
             if cell.solved:
                 row.solved += 1

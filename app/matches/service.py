@@ -182,8 +182,15 @@ def leave(user, code: str) -> None:
                 db.execute("UPDATE matches SET creator_id = ? WHERE id = ?", (rest[0]["user_id"], match["id"]))
             s = store.settings(match)
             h = s.get("handicap")
+            late = s.get("late_start")
+            changed = False
             if h and h.get("user_id") == user["id"]:
-                s["handicap"] = None
+                s["handicap"], changed = None, True
+            if late and late.get("user_id") == user["id"]:
+                s["late_start"], changed = None, True
+            if user["id"] in (s.get("one_shot") or []):
+                s["one_shot"], changed = [i for i in s["one_shot"] if i != user["id"]], True
+            if changed:
                 db.execute("UPDATE matches SET settings = ? WHERE id = ?", (json.dumps(s), match["id"]))
             db.execute("UPDATE match_players SET ready = 0 WHERE match_id = ?", (match["id"],))
     events.state(match["id"])
@@ -386,6 +393,11 @@ def update_settings(user, code: str, raw: dict) -> None:
     ids = {p["user_id"] for p in players}
     if h and h.get("user_id") is not None and h["user_id"] not in ids:
         raise MatchError("The handicap player is not in this lobby.")
+    late = s.get("late_start")
+    if late and late["user_id"] not in ids:
+        raise MatchError("The late-start player is not in this lobby.")
+    if any(uid not in ids for uid in s.get("one_shot") or []):
+        raise MatchError("A one-shot player is not in this lobby.")
     moves = {}
     if match["mode"] == "team":
         names = store.team_names(match)

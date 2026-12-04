@@ -16,6 +16,9 @@ function cellNode(c, rules) {
     case "wrong":
       attrs.class = "cell wrong";
       return el("div", { ...attrs, title: `${c.tries} rejected` }, `−${c.tries}`);
+    case "locked":
+      attrs.class = "cell wrong locked";
+      return el("div", { ...attrs, title: "Lost to a wrong answer (one shot)" }, "✕");
     case "testing":
       attrs.class = "cell testing";
       return el("div", { ...attrs, title: "Being judged" }, el("span.spinner"));

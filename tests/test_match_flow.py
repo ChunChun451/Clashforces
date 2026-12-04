@@ -267,6 +267,44 @@ async def test_penalty_handicap_applied(world):
     assert pr[w.b["id"]]["penalty"] == 5 and pr[w.b["id"]]["place"] == 1
 
 
+async def test_late_start_and_one_shot_handicaps(world):
+    w = world
+    s = {"late_start": {"user_id": w.a["id"], "minutes": 20}, "one_shot": [w.a["id"]]}
+    match = await start_duel(w, settings=s)
+    probs = store.problems(match["id"])
+    start = match["start_time"]
+    w.subs["alice"].append(raw(1, probs[0]["problem_key"], "OK", start + 10 * 60))
+    w.subs["alice"].append(raw(2, probs[1]["problem_key"], "WRONG_ANSWER", start + 11 * 60))
+    w.subs["alice"].append(raw(3, probs[1]["problem_key"], "OK", start + 12 * 60))
+    w.subs["Bob_77"].append(raw(4, probs[0]["problem_key"], "OK", start + 25 * 60))
+    w.now.t = start + 30 * 60
+    await poller.check(w.a["id"])
+    await poller.check(w.b["id"])
+    m = store.match_by_id(match["id"])
+    state = view.build(m, None)
+    rows = {r["handle"]: r for r in state["standings"]}
+    assert rows["alice"]["cells"][0]["minute"] == 30 and rows["alice"]["cells"][1]["state"] == "locked"
+    assert rows["Bob_77"]["solved"] == 1 and rows["Bob_77"]["place"] == 1  # 25 beats alice's 10 + 20
+    assert state["settings"]["late_start"]["minutes"] == 20 and state["settings"]["one_shot"] == [w.a["id"]]
+    service.forfeit(w.a, match["code"])
+
+
+async def test_late_start_and_one_shot_validation(world):
+    w = world
+    with pytest.raises(service.MatchError):
+        service.create(w.a, "friend", "icpc", {"late_start": {"user_id": w.a["id"], "minutes": 0}})
+    with pytest.raises(service.MatchError):
+        service.create(w.a, "friend", "lockout", {"sprint": True, "one_shot": [w.a["id"]]})
+    code = service.create(w.a, "friend", "icpc", {})
+    with pytest.raises(service.MatchError, match="late-start player"):
+        service.update_settings(w.a, code, {"late_start": {"user_id": w.b["id"], "minutes": 20}})
+    service.join(w.b, code)
+    service.update_settings(w.a, code, {"late_start": {"user_id": w.b["id"], "minutes": 20}, "one_shot": [w.b["id"]]})
+    service.leave(w.b, code)
+    s = store.settings(store.match_by_code(code))
+    assert s["late_start"] is None and s["one_shot"] == []
+
+
 async def test_per_player_range_handicap(world):
     w = world
     h = {"type": "per_player_range", "ranges": {str(w.a["id"]): [1800, 2100], str(w.b["id"]): [1300, 1500]}}

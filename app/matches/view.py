@@ -40,6 +40,8 @@ def cell_json(cell, label: str, frozen_tries: int = 0) -> dict:
         out["state"] = "testing"
     elif frozen_tries:
         out["state"] = "frozen"
+    elif cell.locked:
+        out["state"] = "locked"
     elif cell.tries:
         out["state"] = "wrong"
     else:
@@ -311,7 +313,7 @@ def build(match, viewer: int | None) -> dict:
 PUBLIC_SETTING_KEYS = ("count", "rating_min", "rating_max", "tags_include", "tags_avoid", "avoid_interactive", "since_year",
                        "custom_problems", "duration_min", "freeze_min", "handicap", "team_size", "team_count",
                        "fill", "uneven_ok", "title", "format", "max_players", "description", "sprint",
-                       "sprint_limit_min", "freestyle")
+                       "sprint_limit_min", "freestyle", "late_start", "one_shot")
 
 
 def public_settings(s: dict) -> dict:

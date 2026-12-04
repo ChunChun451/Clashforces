@@ -163,6 +163,8 @@ function settingsSummary(s, wide = false) {
   if (s.freeze_min) items.push(["Freeze", `last ${s.freeze_min} min`]);
   if (s.sprint) items.splice(1, 0, ["Per problem", s.sprint_limit_min ? `${s.sprint_limit_min} min, then skipped` : "no time limit"]);
   if (s.handicap) items.push(["Handicap", handicapText(s.handicap)]);
+  if (s.late_start) items.push(["Late start", `${handleOf(s.late_start.user_id)}'s solves count +${s.late_start.minutes} min`]);
+  if (s.one_shot && s.one_shot.length) items.push(["One shot", `${s.one_shot.map(handleOf).join(", ")} lose${s.one_shot.length === 1 ? "s" : ""} a problem on a wrong answer`]);
   if (isContest()) {
     items.splice(1, 1, ["Problems", `${M.contest.problem_count} · set by the host`]);
     if (!isTeam()) items.splice(1, 0, ["Players", `up to ${M.contest.max_players} · solo`]);
@@ -177,8 +179,10 @@ function settingsSummary(s, wide = false) {
   return el("dl.settings-list", items.map(([k, v]) => [el("dt", k), el("dd", v)]));
 }
 
+const handleOf = (id) => (playerById(id) || {}).handle || "?";
+
 function handicapText(h) {
-  const who = (id) => (playerById(id) || {}).handle || "?";
+  const who = handleOf;
   if (h.type === "penalty") return `${who(h.user_id)} starts at −${h.minutes} penalty`;
   if (h.type === "extra_time") return `${who(h.user_id)} gets +${h.minutes} min`;
   return "Each player gets problems near their own rating";
@@ -697,6 +701,16 @@ function handicapEditor() {
   };
   typeSel.addEventListener("change", draw);
   draw();
+  // Stack on top of the one above: a late start, and one-shot players.
+  const late = s.late_start || {};
+  const lateSel = el("select", { id: "h-late" }, [el("option", { value: "" }, "Nobody")].concat(M.players.map((p) =>
+    el("option", { value: p.user_id, selected: p.user_id === late.user_id }, p.handle))));
+  const lateMin = el("input", { type: "number", id: "h-late-min", min: 1, max: 120, value: late.minutes || 20 });
+  const oneShot = new Set(s.one_shot || []);
+  const shotBoxes = M.players.map((p) => {
+    const box = el("input", { type: "checkbox", value: p.user_id, checked: oneShot.has(p.user_id), "aria-label": `One shot for ${p.handle}` });
+    return [box, el("label.check", box, handleEl(p.handle, p.cf_rating, { link: false }))];
+  });
   const save = async () => {
     const t = typeSel.value;
     let handicap = null;
@@ -705,8 +719,10 @@ function handicapEditor() {
       handicap = { type: t, ranges: {} };
       for (const [uid, [lo, hi]] of Object.entries(ranges)) handicap.ranges[uid] = [Number(lo.value), Number(hi.value)];
     }
+    const late_start = lateSel.value ? { user_id: Number(lateSel.value), minutes: Number(lateMin.value) } : null;
+    const one_shot = shotBoxes.filter(([box]) => box.checked).map(([box]) => Number(box.value));
     try {
-      await api(`/api/matches/${code}/settings`, { method: "PATCH", body: { rules: M.rules, settings: { ...M.settings, handicap } } });
+      await api(`/api/matches/${code}/settings`, { method: "PATCH", body: { rules: M.rules, settings: { ...M.settings, handicap, late_start, one_shot } } });
       toast("Handicap saved");
     } catch (e) { toast(e.message, true); }
   };
@@ -715,6 +731,14 @@ function handicapEditor() {
     el("div.panel-body.handicap-body",
       el("div.field", el("label", { for: "h-type" }, "Type"), typeSel),
       body,
+      el("span")),
+    el("div.panel-body.handicap-body",
+      el("div.field", el("label", { for: "h-late" }, "Late start"), lateSel),
+      el("div.field", el("label", { for: "h-late-min" }, "Minutes added to each solve"), lateMin),
+      el("span")),
+    el("div.panel-body.handicap-body",
+      el("div.field", el("label", { id: "h-shot" }, "One shot"), el("div.row", { role: "group", "aria-labelledby": "h-shot" }, shotBoxes.map(([, label]) => label))),
+      el("p.small.muted", "A wrong answer loses that problem. Compilation errors don't count."),
       el("div.handicap-save", el("button.btn", { type: "button", onclick: save }, "Save handicap"))));
 }
 

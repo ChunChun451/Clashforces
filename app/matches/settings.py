@@ -29,11 +29,13 @@ def clean(raw: dict, rules: str, mode: str) -> dict:
         "duration_min": int(raw.get("duration_min", 60)),
         "freeze_min": int(raw.get("freeze_min") or 0),
         "handicap": raw.get("handicap") or None,
+        "late_start": raw.get("late_start") or None,
+        "one_shot": raw.get("one_shot") or [],
         "exclude": list(raw.get("exclude") or []),
     }
     if mode == "team":
         s.update(clean_teams(raw))
-        if s["handicap"]:
+        if has_handicap(s):
             raise SettingsError("Team duels have no handicaps.")
     if not config.DURATION_MIN <= s["duration_min"] <= config.DURATION_MAX:
         raise SettingsError(f"Duration must be {config.DURATION_MIN}–{config.DURATION_MAX} minutes.")
@@ -46,6 +48,8 @@ def clean(raw: dict, rules: str, mode: str) -> dict:
         if errors:
             raise SettingsError(errors[0])
     s["handicap"] = clean_handicap(s["handicap"], rules, s, mode)
+    s["late_start"] = clean_late_start(s["late_start"], mode)
+    s["one_shot"] = clean_one_shot(s["one_shot"], mode)
     if raw.get("sprint"):
         s.update(clean_sprint(raw, rules, s, mode))
     if raw.get("freestyle"):
@@ -61,7 +65,7 @@ def clean_freestyle(rules: str, s: dict, mode: str) -> dict:
         raise SettingsError("Freestyle uses ICPC rules.")
     if s.get("custom_problems"):
         raise SettingsError("Freestyle picks a random problem; the others come from the players.")
-    if s.get("handicap"):
+    if has_handicap(s):
         raise SettingsError("Freestyle has no handicaps.")
     if s.get("sprint"):
         raise SettingsError("Freestyle can't be combined with Sprint.")
@@ -77,7 +81,7 @@ def clean_sprint(raw: dict, rules: str, s: dict, mode: str) -> dict:
         raise SettingsError("Sprint is a Lockout mode.")
     if mode in ("ranked", "contest"):
         raise SettingsError("Sprint is for friend duels, group rooms and team duels.")
-    if s.get("handicap"):
+    if has_handicap(s):
         raise SettingsError("Sprint has no handicaps.")
     try:
         limit = int(raw.get("sprint_limit_min") or 0)
@@ -136,6 +140,38 @@ def clean_handicap(h, rules: str, s: dict, mode: str):
             raise SettingsError("Each player's range must be multiples of 100 within 800–3500.")
         ranges[str(int(uid))] = [lo, hi]
     return {"type": kind, "ranges": ranges}
+
+
+def has_handicap(s: dict) -> bool:
+    return bool(s.get("handicap") or s.get("late_start") or s.get("one_shot"))
+
+
+def clean_late_start(h, mode: str):
+    """Late start: {user_id, minutes} added to each of that player's solve times."""
+    if not h:
+        return None
+    if mode == "ranked":
+        raise SettingsError("Ranked matches have no handicap.")
+    try:
+        minutes = int(h.get("minutes", 0))
+        uid = int(h["user_id"])
+    except (KeyError, TypeError, ValueError):
+        raise SettingsError("Pick a player and minutes for the late start.")
+    if not 1 <= minutes <= 120:
+        raise SettingsError("A late start must be 1–120 minutes.")
+    return {"user_id": uid, "minutes": minutes}
+
+
+def clean_one_shot(ids, mode: str) -> list[int]:
+    """One shot: these players lose a problem on their first rejected try."""
+    if not ids:
+        return []
+    if mode == "ranked":
+        raise SettingsError("Ranked matches have no handicap.")
+    try:
+        return sorted({int(i) for i in ids})
+    except (TypeError, ValueError):
+        raise SettingsError("Unknown one-shot player.")
 
 
 def _uid(h) -> int | None:

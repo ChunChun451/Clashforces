@@ -26,7 +26,7 @@ const state = {
   since_year: null,
   use_custom: false, custom_problems: "",
   duration_min: 60, freeze_min: 0,
-  handicap: null,
+  handicap: null, late_start: null, one_shot: [],
   sprint_limit_min: 10,
 };
 
@@ -38,7 +38,7 @@ if (editCode) {
     tags_include: new Set(s.tags_include), tags_avoid: new Set(s.tags_avoid),
     avoid_interactive: s.avoid_interactive, use_custom: !!s.custom_problems,
     custom_problems: s.custom_problems || "", duration_min: s.duration_min, freeze_min: s.freeze_min || 0,
-    handicap: s.handicap, team_size: s.team_size || 2, team_count: s.team_count || 2, fill: s.fill || "free",
+    handicap: s.handicap, late_start: s.late_start || null, one_shot: s.one_shot || [], team_size: s.team_size || 2, team_count: s.team_count || 2, fill: s.fill || "free",
     uneven_ok: !!s.uneven_ok, since_year: s.since_year || null,
     sprint_limit_min: s.sprint ? s.sprint_limit_min || 0 : 10,
   });
@@ -145,6 +145,8 @@ function payload() {
       duration_min: state.duration_min,
       freeze_min: realRules() === "icpc" ? state.freeze_min : 0,
       handicap: state.mode === "team" || state.rules === "sprint" || isFreestyle() ? null : state.handicap,
+      late_start: state.mode === "team" || state.rules === "sprint" || isFreestyle() ? null : state.late_start,
+      one_shot: state.mode === "team" || state.rules === "sprint" || isFreestyle() ? [] : state.one_shot,
       ...(state.mode === "team" ? { team_size: state.team_size, team_count: state.team_count, fill: state.fill, uneven_ok: state.uneven_ok } : {}),
     },
   };
@@ -238,7 +240,7 @@ function render() {
             ...(state.mode === "team" ? [] : [["freestyle", "Freestyle"]])], state.rules, (v) => {
             state.rules = v;
             if (v === "lockout" && state.handicap && state.handicap.type !== "extra_time") state.handicap = null;
-            if (v === "sprint" || v === "freestyle") state.handicap = null;
+            if (v === "sprint" || v === "freestyle") Object.assign(state, { handicap: null, late_start: null, one_shot: [] });
             if (v === "freestyle") { state.use_custom = false; state.count = 1; }
           }, "Rules"),
           el("p.small.muted", RULE_TEXT[state.rules]),

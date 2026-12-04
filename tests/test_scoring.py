@@ -125,6 +125,45 @@ def test_icpc_penalty_bonus_handicap():
     assert r["p1"].penalty == -10 and r["p1"].place == 1
 
 
+def test_icpc_late_start_adds_to_each_solve():
+    subs = [sub(1, "p1", "A", "OK", t(18, 10)), sub(2, "p1", "B", "OK", t(18, 20)),
+            sub(3, "p2", "A", "OK", t(18, 30)), sub(4, "p2", "B", "OK", t(18, 35))]
+    late = PlayerInput("p1", END, PROBS, late_s=20 * 60)
+    r = by_player(score_icpc(START, [late, player("p2")], subs))
+    assert r["p1"].cells["A"].minute == 30 and r["p1"].penalty == 30 + 40
+    assert r["p2"].penalty == 65 and r["p2"].place == 1
+
+
+def test_icpc_one_shot_loses_problem_on_wrong_answer():
+    subs = [sub(1, "p1", "A", "WRONG_ANSWER", t(18, 5)), sub(2, "p1", "A", "OK", t(18, 9)),
+            sub(3, "p1", "B", "COMPILATION_ERROR", t(18, 6)), sub(4, "p1", "B", "OK", t(18, 12)),
+            sub(5, "p2", "A", "WRONG_ANSWER", t(18, 5)), sub(6, "p2", "A", "OK", t(18, 9))]
+    shot = PlayerInput("p1", END, PROBS, one_shot=True)
+    r = by_player(score_icpc(START, [shot, player("p2")], subs))
+    assert r["p1"].cells["A"].locked and not r["p1"].cells["A"].solved
+    assert r["p1"].cells["B"].solved  # a compilation error is not a wrong answer
+    assert r["p1"].solved == 1 and r["p2"].solved == 1 and r["p2"].penalty == 29
+
+
+def test_icpc_one_shot_waits_for_testing():
+    subs = [sub(1, "p1", "A", "TESTING", t(18, 5))]
+    shot = PlayerInput("p1", END, PROBS, one_shot=True)
+    cell = by_player(score_icpc(START, [shot], subs))["p1"].cells["A"]
+    assert cell.pending and not cell.locked
+
+
+def test_lockout_late_start_and_one_shot():
+    pts = {"A": 1, "B": 2}
+    subs = [sub(1, "p1", "A", "OK", t(18, 10)), sub(2, "p2", "A", "OK", t(18, 25)),
+            sub(3, "p2", "B", "WRONG_ANSWER", t(18, 5)), sub(4, "p2", "B", "OK", t(18, 6)),
+            sub(5, "p1", "B", "OK", t(18, 50))]
+    p1 = PlayerInput("p1", END, ("A", "B"), late_s=20 * 60)  # A counts at 18:30, after p2's 18:25
+    p2 = PlayerInput("p2", END, ("A", "B"), one_shot=True)   # B is lost to the wrong answer
+    r = by_player(score_lockout(START, [p1, p2], pts, subs))
+    assert r["p2"].cells["A"].first and r["p2"].points == 1
+    assert r["p2"].cells["B"].locked and r["p1"].cells["B"].first and r["p1"].points == 2
+
+
 def test_icpc_extra_time_per_player_end():
     subs = [sub(1, "p1", "A", "OK", END + 300), sub(2, "p2", "A", "OK", END + 300)]
     r = by_player(score_icpc(START, [player("p1", end=END + 600), player("p2")], subs))

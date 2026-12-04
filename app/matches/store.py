@@ -60,6 +60,9 @@ def running_match_for(user_id: int) -> sqlite3.Row | None:
 
 
 def inputs(match, player_rows, problem_rows) -> list[PlayerInput]:
+    s = settings(match)
+    late = s.get("late_start") or {}
+    one_shot = set(s.get("one_shot") or [])
     return [
         PlayerInput(
             id=p["user_id"],
@@ -67,6 +70,8 @@ def inputs(match, player_rows, problem_rows) -> list[PlayerInput]:
             problems=player_problem_keys(problem_rows, p["user_id"]),
             penalty_bonus=p["penalty_bonus"],
             forfeited=p["forfeited_at"] is not None,
+            late_s=late.get("minutes", 0) * 60 if late.get("user_id") == p["user_id"] else 0,
+            one_shot=p["user_id"] in one_shot,
         )
         for p in player_rows
     ]

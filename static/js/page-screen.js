@@ -148,6 +148,7 @@ function cellNode(c, first, extra = "") {
       return el("div", { class: cls(late ? "ok-late" : "ok"), dataset: { label: c.label } }, el("span", top), el("span.t", `${c.minute}'`));
     }
     case "wrong": return el("div", { class: cls("wrong"), dataset: { label: c.label } }, `−${c.tries}`);
+    case "locked": return el("div", { class: cls("wrong locked"), dataset: { label: c.label } }, "✕");
     case "testing": return el("div", { class: cls("testing"), dataset: { label: c.label } }, el("span.spinner"));
     case "frozen": return el("div", { class: cls("frozen"), dataset: { label: c.label } },
       el("span", "?"), el("span.t", c.tries ? `−${c.tries} · ${c.frozen_tries}` : `${c.frozen_tries} ${c.frozen_tries === 1 ? "try" : "tries"}`));

@@ -67,6 +67,8 @@ class PlayerInput:
     problems: tuple[str, ...]
     penalty_bonus: int = 0       # minutes, may be negative
     forfeited: bool = False
+    late_s: int = 0              # late-start handicap: added to every solve time
+    one_shot: bool = False       # one-shot handicap: a rejected try loses the problem
 
 
 @dataclass
@@ -79,6 +81,7 @@ class Cell:
     pending: bool = False        # an in-window submission is still TESTING
     points: float = 0.0          # lockout only
     first: bool = False          # lockout: this player owns (or shares) the problem
+    locked: bool = False         # one-shot handicap: lost to a rejected try
 
 
 @dataclass
