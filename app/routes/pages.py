@@ -20,6 +20,7 @@ PAGES = {
     "/login": "login",
     "/settings": "settings",
     "/new": "new",
+    "/practice": "new",
     "/events": "events",
     "/events/new": "event-new",
     "/m/{code}": "match",

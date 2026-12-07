@@ -32,8 +32,9 @@ def outcomes_and_solves(user_id: int) -> tuple[list, list]:
                 t = json.loads(p["tags"]) if p["tags"] else []
                 tags |= set(t)
                 info[p["problem_key"]] = (p["rating"], tuple(t))
-        outcomes.append(stats.MatchOutcome(m["id"], m["mode"], m["my_place"],
-                                           places.count(1) > 1 and m["my_place"] == 1, frozenset(tags)))
+        if m["mode"] != "solo":  # practice has no opponent, so no win or loss
+            outcomes.append(stats.MatchOutcome(m["id"], m["mode"], m["my_place"],
+                                               places.count(1) > 1 and m["my_place"] == 1, frozenset(tags)))
         if team:
             pr = store.players(m["id"])
             row = store.member_rows(m, pr, pb, store.subs(m, pr, pb)).get(user_id)
@@ -82,7 +83,11 @@ def recent_matches(user_id: int, limit: int = 20) -> list[dict]:
             item["opponents"] = [_person(o) for o in others if o["team"] != m["my_team"]][:12]
         else:
             item["opponents"] = [_person(o) for o in others][:9]
-        if m["mode"] in ("friend", "ranked") or (team and item["players"] == 2):
+        if m["mode"] == "solo":
+            item["solved"] = db.scalar("SELECT solved FROM match_players WHERE match_id = ? AND user_id = ?",
+                                       (m["id"], user_id)) or 0
+            item["total"] = len(store.problems(m["id"]))
+        elif m["mode"] in ("friend", "ranked") or (team and item["players"] == 2):
             item["result"] = _result(m, team)
         out.append(item)
     return out

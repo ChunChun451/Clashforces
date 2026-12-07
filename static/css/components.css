@@ -134,17 +134,18 @@ a.mode-card:hover .mode-icon { border-color: color-mix(in srgb, var(--accent) 40
 a.mode-card:hover .go .arrow { color: var(--accent); transform: translateX(3px); }
 
 /* Mode grids are sized for their card count, so a row never ends with a lone orphan.
-   5 cards: one row of 5, then 3 + 2 (wider) on tablets, then a list on phones. */
+   6 cards: 3 + 3. 5 cards: one row of 5, then 3 + 2 (wider) on tablets, then a list on phones. */
 .mode-grid.n5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .mode-grid.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.mode-grid.n6 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 1000px) {
   .mode-grid.n5 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .mode-grid.n5 > * { grid-column: span 2; }
   .mode-grid.n5 > :nth-child(n + 4) { grid-column: span 3; }
-  .mode-grid.n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mode-grid.n4, .mode-grid.n6 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 720px) {
-  .mode-grid.n5, .mode-grid.n4 { grid-template-columns: minmax(0, 1fr); gap: var(--s3); }
+  .mode-grid.n5, .mode-grid.n4, .mode-grid.n6 { grid-template-columns: minmax(0, 1fr); gap: var(--s3); }
   .mode-grid.n5 > *, .mode-grid.n5 > :nth-child(n + 4) { grid-column: auto; }
   /* compact on phones: icon beside the text */
   a.card.mode-card, .mode-card { grid-template-columns: 36px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: var(--s4); row-gap: 2px; }

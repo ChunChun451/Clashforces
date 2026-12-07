@@ -1,7 +1,9 @@
-// Create a friend duel, team duel or group room, or edit a lobby's settings (?edit=CODE).
+// Create a friend duel, team duel, group room or solo practice (/practice), or edit a lobby's settings (?edit=CODE).
 import { $, api, el, getMe, mountTopbar } from "./api.js";
 
-mountTopbar("/");
+const practice = location.pathname === "/practice";
+mountTopbar(practice ? "/practice" : "/");
+if (practice) document.title = "Practice · Clashforces";
 const app = $("#app");
 const params = new URLSearchParams(location.search);
 const editCode = params.get("edit");
@@ -17,7 +19,7 @@ const RATINGS = [];
 for (let r = 800; r <= 3500; r += 100) RATINGS.push(r);
 
 const state = {
-  mode: ["group", "team"].includes(params.get("mode")) ? params.get("mode") : "friend",
+  mode: practice ? "solo" : ["group", "team"].includes(params.get("mode")) ? params.get("mode") : "friend",
   team_size: 2, team_count: 2, fill: "free", uneven_ok: false,
   rules: "icpc",
   count: 3, rating_min: 1200, rating_max: 1600,
@@ -48,8 +50,8 @@ if (editCode) {
   if (state.tags_avoid.delete("interactive")) state.avoid_interactive = true;
 }
 
-const TITLES = { friend: "New friend duel", team: "New team duel", group: "New group room" };
-const CREATE = { friend: "Create duel", team: "Create team duel", group: "Create room" };
+const TITLES = { friend: "New friend duel", team: "New team duel", group: "New group room", solo: "Solo practice" };
+const CREATE = { friend: "Create duel", team: "Create team duel", group: "Create room", solo: "Start practice" };
 
 let tags = [];
 try { tags = (await api("/api/tags")).tags; } catch { /* cache still loading */ }
@@ -120,13 +122,21 @@ async function validateCustom() {
 
 // Sprint is Lockout with one problem open at a time. Freestyle is ICPC with problems set by the players.
 const realRules = () => (state.rules === "sprint" ? "lockout" : state.rules === "freestyle" ? "icpc" : state.rules);
-const isFreestyle = () => state.rules === "freestyle" && state.mode !== "team";
+const isFreestyle = () => state.rules === "freestyle" && !["team", "solo"].includes(state.mode);
+const noHandicap = () => ["team", "solo"].includes(state.mode) || state.rules === "sprint" || isFreestyle();
 const SPRINT_LIMITS = [[0, "No limit"], [5, "5 min"], [10, "10 min"], [15, "15 min"], [20, "20 min"], [30, "30 min"]];
 const RULE_TEXT = {
   icpc: "Most solved wins. Ties go to lower penalty: minutes to each accept + 20 per wrong try.",
   lockout: "First to solve a problem takes its points. Harder problems are worth more. Ends early when the leader can't be caught.",
   sprint: "Lockout, one problem at a time. Only the current problem is shown; the first to solve it takes its points and the next one opens for everyone.",
   freestyle: "Everyone gets the random problem, plus one problem set by each opponent. In the lobby, each player picks a problem for the others; it stays secret until the start. Scored like ICPC.",
+};
+
+// In practice there's nobody to race, so the rules read differently.
+const SOLO_RULE_TEXT = {
+  icpc: "Solved count and penalty, as in a duel: minutes to each accept + 20 per wrong try.",
+  lockout: "Each problem is worth points; harder ones are worth more. Ends when you've solved them all.",
+  sprint: "One problem at a time: the next one opens when you solve the current one (or its time runs out).",
 };
 
 function payload() {
@@ -143,10 +153,10 @@ function payload() {
       since_year: state.since_year,
       custom_problems: state.use_custom && !isFreestyle() ? state.custom_problems : null,
       duration_min: state.duration_min,
-      freeze_min: realRules() === "icpc" ? state.freeze_min : 0,
-      handicap: state.mode === "team" || state.rules === "sprint" || isFreestyle() ? null : state.handicap,
-      late_start: state.mode === "team" || state.rules === "sprint" || isFreestyle() ? null : state.late_start,
-      one_shot: state.mode === "team" || state.rules === "sprint" || isFreestyle() ? [] : state.one_shot,
+      freeze_min: realRules() === "icpc" && state.mode !== "solo" ? state.freeze_min : 0,
+      handicap: noHandicap() ? null : state.handicap,
+      late_start: noHandicap() ? null : state.late_start,
+      one_shot: noHandicap() ? [] : state.one_shot,
       ...(state.mode === "team" ? { team_size: state.team_size, team_count: state.team_count, fill: state.fill, uneven_ok: state.uneven_ok } : {}),
     },
   };
@@ -227,9 +237,10 @@ function render() {
       el("div",
         el("h1", editCode ? "Match settings" : TITLES[state.mode]),
         el("p.lede", editCode ? "Changes reset everyone's Ready."
+          : practice ? "Pick the problems and the time, then go. Same rules as a duel, just you and the clock. Unrated; unsolved problems land in your upsolve list."
           : challengeHandle ? ["Challenging ", el("strong.mono", challengeHandle), ". Set the rules; they get the invite when you create it."]
             : "Set the rules, then share the link. Problems stay hidden until everyone is ready.")),
-      editCode ? null : segmented([["friend", "Friend duel"], ["team", "Team duel"], ["group", "Group room"]], state.mode, (v) => {
+      editCode || practice ? null : segmented([["friend", "Friend duel"], ["team", "Team duel"], ["group", "Group room"]], state.mode, (v) => {
         state.mode = v;
         if (v === "team" && state.rules === "freestyle") state.rules = "icpc";
       }, "Mode")),
@@ -237,19 +248,19 @@ function render() {
       (() => {
         const rules = panel("Rules", null,
           segmented([["icpc", "ICPC"], ["lockout", "Lockout"], ["sprint", "Sprint"],
-            ...(state.mode === "team" ? [] : [["freestyle", "Freestyle"]])], state.rules, (v) => {
+            ...(["team", "solo"].includes(state.mode) ? [] : [["freestyle", "Freestyle"]])], state.rules, (v) => {
             state.rules = v;
             if (v === "lockout" && state.handicap && state.handicap.type !== "extra_time") state.handicap = null;
             if (v === "sprint" || v === "freestyle") Object.assign(state, { handicap: null, late_start: null, one_shot: [] });
             if (v === "freestyle") { state.use_custom = false; state.count = 1; }
           }, "Rules"),
-          el("p.small.muted", RULE_TEXT[state.rules]),
+          el("p.small.muted", (state.mode === "solo" ? SOLO_RULE_TEXT : RULE_TEXT)[state.rules]),
           state.rules === "sprint"
             ? el("div.field", el("label", { for: "sprint-limit" }, "Time per problem"),
               el("select", { id: "sprint-limit", onchange: (e) => { state.sprint_limit_min = Number(e.target.value); render(); } },
                 SPRINT_LIMITS.map(([v, t]) => el("option", { value: v, selected: v === state.sprint_limit_min }, t))),
               el("p.small.muted", state.sprint_limit_min
-                ? `Nobody solves it in ${state.sprint_limit_min} minutes? It's skipped (no points) and the next one opens.`
+                ? `${state.mode === "solo" ? "Not solved" : "Nobody solves it"} in ${state.sprint_limit_min} minutes? It's skipped (no points) and the next one opens.`
                 : "A problem stays open until someone solves it."))
             : null);
         if (state.mode !== "team") return rules;
@@ -274,10 +285,10 @@ function render() {
       panel("Time", null,
         el("div.grid-2",
           el("div.field", el("label", { for: "dur" }, "Duration (minutes)"), numberInput("dur", state.duration_min, 15, 300, (v) => state.duration_min = v)),
-          realRules() === "icpc"
+          realRules() === "icpc" && state.mode !== "solo"
             ? el("div.field", el("label", { for: "frz" }, "Freeze last N minutes (0 = off)"), numberInput("frz", state.freeze_min, 0, 299, (v) => state.freeze_min = v))
             : null)),
-      el("p.small.muted", state.mode === "team" ? "Team duels have no handicaps."
+      state.mode === "solo" ? null : el("p.small.muted", state.mode === "team" ? "Team duels have no handicaps."
         : state.rules === "sprint" ? "Sprint has no handicaps."
         : isFreestyle() ? "Freestyle has no handicaps."
         : state.mode === "group" ? "Handicaps are set in the lobby once players have joined."

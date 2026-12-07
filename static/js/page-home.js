@@ -21,6 +21,7 @@ const MODES = [
   { key: "group", icon: "users", title: "Group room", tag: "3–10", text: "Everyone on one contest-style standings table.", href: "/new?mode=group", go: "Open a room" },
   { key: "ranked", icon: "trophy", title: "Ranked", tag: "Elo", text: "3 problems, 60 minutes, ICPC. Matched by duel rating.", href: "/queue", go: "Find a match" },
 ];
+const PRACTICE = { key: "solo", icon: "target", title: "Practice", tag: "solo", text: "The same rules and filters, just you and the clock. Unrated.", href: "/practice", go: "Start practising" };
 const UPSOLVE = { key: "upsolve", icon: "retry", title: "Upsolve", tag: "list", text: "Problems you missed in matches. They tick off on Accepted.", href: "/upsolve", go: "Open the list" };
 
 function modeCard(m, loggedIn) {
@@ -107,7 +108,7 @@ function loggedOut() {
 
 // ---------- logged in ----------
 
-const MODE_NAME = { friend: "Friend duel", group: "Group room", ranked: "Ranked", team: "Team duel" };
+const MODE_NAME = { friend: "Friend duel", group: "Group room", ranked: "Ranked", team: "Team duel", solo: "Practice" };
 const ordinal = (n) => `${n}${["th", "st", "nd", "rd"][(n % 100 > 10 && n % 100 < 14) ? 0 : n % 10 < 4 ? n % 10 : 0]}`;
 
 function ago(t) {
@@ -125,6 +126,9 @@ function greeting() {
 
 // The result badge: Won / Lost / Draw for two-sided matches, a place for rooms.
 function resultBadge(m) {
+  if (m.mode === "solo") {
+    return el("span", { class: `result-badge ${m.solved === m.total ? "win" : "room"}`, title: `Solved ${m.solved} of ${m.total}` }, `${m.solved}/${m.total}`);
+  }
   const two = m.mode !== "group";
   let text, cls;
   if (two) {
@@ -274,7 +278,7 @@ async function loggedIn() {
         el("a.btn.primary.small", { href: active.kind === "queue" ? "/queue" : `/m/${active.code}` }, active.kind === "queue" ? "Open queue" : "Back to match")) : null,
       challengeBanners(challenges)),
     el("section.stack", { "aria-label": "Ways to play" },
-      el("div.card-grid.mode-grid.n5", [...MODES, UPSOLVE].map((m) => modeCard(m, true)))),
+      el("div.card-grid.mode-grid.n6", [...MODES, PRACTICE, UPSOLVE].map((m) => modeCard(m, true)))),
     el("div.dash",
       statsPanel(hist, stats),
       friendsPanel(friends),

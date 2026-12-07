@@ -20,9 +20,10 @@ const h2h = me.user && !user.is_me ? await api(`/api/h2h/${encodeURIComponent(ha
 const pct = (x) => `${Math.round(x * 100)}%`;
 const wl = (r) => `${r.win} W – ${r.loss} L${r.draw ? ` – ${r.draw} D` : ""}`;
 const modeName = { friend: "Friend duels", group: "Group rooms", ranked: "Ranked", team: "Team duels", contest: "Contests" };
-const modeOne = { friend: "Friend duel", group: "Group room", ranked: "Ranked", team: "Team duel", contest: "Contest" };
+const modeOne = { friend: "Friend duel", group: "Group room", ranked: "Ranked", team: "Team duel", contest: "Contest", solo: "Practice" };
 const people = (list) => list.map((o, i) => [i ? ", " : "", handleEl(o.handle, o.cf_rating)]);
 function resultCell(m) {
+  if (m.mode === "solo") return el("td.num", { class: `num ${m.solved === m.total ? "accent" : ""}`, title: "Problems solved" }, `${m.solved}/${m.total} solved`);
   if (m.result) {
     const text = { win: "Won", loss: "Lost", draw: "Draw" }[m.result];
     return el("td.num", { class: `num ${m.result === "win" ? "accent" : m.result === "loss" ? "danger" : ""}` }, text);

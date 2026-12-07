@@ -438,3 +438,74 @@ async def test_stats_after_matches(world):
     assert stats_data.h2h(w.a["id"], w.b["id"])["win"] == 1
     assert stats_data.h2h(w.b["id"], w.a["id"])["loss"] == 1
 
+
+
+async def wait_running(code):
+    for _ in range(50):
+        await settle()
+        m = store.match_by_code(code)
+        if m["status"] == "running":
+            return m
+    raise AssertionError(f"{code} never started: {store.match_by_code(code)['status']}")
+
+
+async def test_solo_practice_starts_alone_and_runs_to_the_end(world):
+    w = world
+    lobby = service.create(w.a, "solo", "lockout", {"count": 2, "rating_min": 1400, "rating_max": 1800})
+    with pytest.raises(service.MatchError, match="solo practice"):
+        service.join(w.b, lobby)  # even before it has started
+    code = lobby
+    match = await wait_running(code)
+    with pytest.raises(service.MatchError, match="watch"):
+        service.join(w.b, code)
+    probs = store.problems(match["id"])
+    start = match["start_time"]
+    # one solve doesn't "decide" a practice: there's no one to catch up
+    w.subs["alice"].append(raw(1, probs[0]["problem_key"], "OK", start + 5 * 60))
+    w.now.t = start + 6 * 60
+    await poller.check(w.a["id"])
+    await settle()
+    assert not lifecycle._decided(store.match_by_id(match["id"]), now=w.now.t)
+    assert store.match_by_id(match["id"])["status"] == "running"
+    # solving the last one ends it
+    w.subs["alice"].append(raw(2, probs[1]["problem_key"], "OK", start + 9 * 60))
+    w.now.t = start + 10 * 60
+    await poller.check(w.a["id"])
+    assert lifecycle._decided(store.match_by_id(match["id"]), now=w.now.t)
+
+
+async def test_solo_practice_result_stats_and_again(world):
+    from app.matches import stats_data
+    w = world
+    code = service.create(w.a, "solo", "icpc", {"count": 2, "rating_min": 1400, "rating_max": 1800})
+    match = await wait_running(code)
+    probs = store.problems(match["id"])
+    w.subs["alice"].append(raw(1, probs[0]["problem_key"], "OK", match["start_time"] + 300))
+    w.now.t = match["start_time"] + 400
+    await poller.check(w.a["id"])
+    service.forfeit(w.a, code)  # "End practice"
+    w.now.t += 60
+    final = await finish(w, match)
+    assert final["status"] == "ended" and final["result_status"] == "final"
+    up = {r["problem_key"] for r in db.all("SELECT problem_key FROM upsolve WHERE user_id = ?", (w.a["id"],))}
+    assert up == {probs[1]["problem_key"]}
+    st = stats_data.user_stats(w.a["id"])
+    assert st["matches_played"] == 0  # practice isn't a win or a loss
+    item = stats_data.recent_matches(w.a["id"])[0]
+    assert item["mode"] == "solo" and item["solved"] == 1 and item["total"] == 2 and "result" not in item
+    again = service.rematch(w.a, code)
+    m2 = await wait_running(again)
+    assert {p["problem_key"] for p in store.problems(m2["id"])}.isdisjoint({p["problem_key"] for p in probs})
+    service.forfeit(w.a, again)
+
+
+async def test_solo_practice_settings(world):
+    w = world
+    with pytest.raises(service.MatchError, match="no handicaps"):
+        service.create(w.a, "solo", "icpc", {"one_shot": [w.a["id"]]})
+    with pytest.raises(service.MatchError):
+        service.create(w.a, "solo", "icpc", {"freestyle": True})
+    code = service.create(w.a, "solo", "lockout", {"sprint": True, "sprint_limit_min": 10, "count": 2})
+    m = await wait_running(code)
+    assert store.settings(m)["sprint"] is True
+    service.forfeit(w.a, code)

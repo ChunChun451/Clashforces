@@ -37,6 +37,8 @@ def clean(raw: dict, rules: str, mode: str) -> dict:
         s.update(clean_teams(raw))
         if has_handicap(s):
             raise SettingsError("Team duels have no handicaps.")
+    if mode == "solo" and has_handicap(s):
+        raise SettingsError("Solo practice has no handicaps.")
     if not config.DURATION_MIN <= s["duration_min"] <= config.DURATION_MAX:
         raise SettingsError(f"Duration must be {config.DURATION_MIN}–{config.DURATION_MAX} minutes.")
     if rules != "icpc":

@@ -24,7 +24,7 @@ USER_SORTS = {
     "duel": "u.duel_rating DESC, u.id DESC",
 }
 MATCH_STATES = ("lobby", "starting", "running", "ended", "cancelled")
-MATCH_MODES = ("friend", "group", "team", "ranked", "contest")
+MATCH_MODES = ("friend", "group", "team", "ranked", "contest", "solo")
 CANCELLABLE = ("lobby", "running")
 
 

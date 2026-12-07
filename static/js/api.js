@@ -94,7 +94,7 @@ let globalListeners = false;
 export async function mountTopbar(current) {
   const bar = $("#topbar");
   if (!bar) return;
-  const links = [["/", "Play"], ["/events", "Events"], ["/players", "Players"], ["/queue", "Ranked"], ["/friends", "Friends"], ["/upsolve", "Upsolve"]];
+  const links = [["/", "Play"], ["/events", "Events"], ["/players", "Players"], ["/queue", "Ranked"], ["/friends", "Friends"], ["/practice", "Practice"], ["/upsolve", "Upsolve"]];
   const nav = el("nav.nav", { "aria-label": "Main" },
     links.map(([href, label]) => el("a", { href, "aria-current": current === href ? "page" : null },
       label, href === "/players" ? el("span.nav-badge", { id: "challenge-badge", hidden: true }) : null)));

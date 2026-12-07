@@ -21,8 +21,8 @@ from app.poller.poller import poller
 log = logging.getLogger("matches")
 
 CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-MAX_PLAYERS = {"friend": 2, "group": config.ROOM_MAX_PLAYERS, "ranked": 2}
-MIN_PLAYERS = {"friend": 2, "group": config.ROOM_MIN_PLAYERS, "ranked": 2}
+MAX_PLAYERS = {"friend": 2, "group": config.ROOM_MAX_PLAYERS, "ranked": 2, "solo": 1}
+MIN_PLAYERS = {"friend": 2, "group": config.ROOM_MIN_PLAYERS, "ranked": 2, "solo": 1}
 
 
 def max_players(match) -> int:
@@ -86,7 +86,7 @@ def _check_user(user) -> None:
 # ---------- lobby ----------
 
 def create(user, mode: str, rules: str, raw_settings: dict, rematch_of: int | None = None) -> str:
-    if mode not in ("friend", "group", "team"):
+    if mode not in ("friend", "group", "team", "solo"):
         raise MatchError("Unknown mode.")
     _check_user(user)
     try:
@@ -94,9 +94,12 @@ def create(user, mode: str, rules: str, raw_settings: dict, rematch_of: int | No
     except settings_mod.SettingsError as e:
         raise MatchError(str(e))
     try:
-        return _insert_match(user["id"], mode, rules, s, rematch_of)
+        code = _insert_match(user["id"], mode, rules, s, rematch_of)
     except locks.LockError as e:
         raise MatchError(str(e))
+    if mode == "solo":
+        set_ready(user, code, True)  # nobody to wait for: practice starts right away
+    return code
 
 
 def _insert_match(creator_id: int, mode: str, rules: str, s: dict, rematch_of: int | None = None,
@@ -143,6 +146,8 @@ def join(user, code: str, team: int | None = None) -> None:
         raise MatchError("This match has already started. You can still watch it.")
     if match["mode"] == "ranked":
         raise MatchError("Ranked matches can't be joined by link.")
+    if match["mode"] == "solo":
+        raise MatchError("This is someone's solo practice. You can watch it.")
     if match["mode"] == "contest":
         if match["creator_id"] == user["id"]:
             raise MatchError("You are hosting this contest, so you can't play in it.")
@@ -802,6 +807,9 @@ def rematch(user, code: str) -> str:
         new = _insert_match(user["id"], match["mode"], match["rules"], s, rematch_of=match["id"])
     except locks.LockError as e:
         raise MatchError(str(e))
+    if match["mode"] == "solo":
+        set_ready(user, new, True)
+        return new
     from app.ws.hub import hub
     hub.send_match(match["code"], "rematch.offer", {"code": new, "from": user["handle"]})
     return new

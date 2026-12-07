@@ -74,7 +74,7 @@ CREATE INDEX IF NOT EXISTS submissions_user_time ON submissions(user_id, creatio
 CREATE TABLE IF NOT EXISTS matches (
   id            INTEGER PRIMARY KEY,
   code          TEXT NOT NULL UNIQUE,            -- 6 chars, share link /m/{code}
-  mode          TEXT NOT NULL,                   -- friend | group | ranked | team | contest
+  mode          TEXT NOT NULL,                   -- friend | group | ranked | team | contest | solo
   rules         TEXT NOT NULL,                   -- icpc | lockout
   status        TEXT NOT NULL,                   -- lobby | starting | running | ended | cancelled
   result_status TEXT NOT NULL DEFAULT 'none',    -- none | pending | final

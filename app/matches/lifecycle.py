@@ -126,6 +126,9 @@ def _decided(match, now: int | None = None) -> bool:
         # a team can still score while any member can
         members = store.team_of(players)
         can_score = {members[u] for u in can_score if u in members}
+    if match["mode"] == "solo":
+        # nobody to race: practice goes on until every problem is solved
+        return not lockout.has_unsettled(rows, pts) and lockout.open_points(rows, pts) == 0
     return lockout.decided(rows, pts, can_score)
 
 

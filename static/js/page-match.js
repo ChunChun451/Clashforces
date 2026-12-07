@@ -247,7 +247,7 @@ function header() {
   const count = M.team_count || 2;
   const teamTitle = count === 2 ? `Team duel · ${M.team_size}v${M.team_size}` : `Team duel · ${count} teams of ${M.team_size}`;
   const modeName = isContest() ? M.contest.title
-    : { friend: "Friend duel", group: "Group room", ranked: "Ranked", team: teamTitle }[M.mode] || M.mode;
+    : { friend: "Friend duel", group: "Group room", ranked: "Ranked", team: teamTitle, solo: "Solo practice" }[M.mode] || M.mode;
   const link = `${location.origin}/m/${code}`;
   const format = isContest() ? (isTeam() ? `${count} teams × ${M.team_size}` : "Solo") : null;
   return el("div.match-head",
@@ -265,7 +265,7 @@ function header() {
     el("div.share",
       isHost() && isContest() ? el("a.btn", { href: `/m/${code}/screen`, target: "_blank", rel: "noopener", title: "A scoreboard for a projector or TV" }, icon("screen", 16), "Open big screen")
         : !isPlayer() ? el("a.btn.ghost.small", { href: `/m/${code}/screen`, target: "_blank", rel: "noopener", title: "A scoreboard for a projector or TV" }, "Big screen") : null,
-      el("button.btn", { type: "button", onclick: () => copy(link) }, M.status === "lobby" ? "Copy invite link" : "Copy watch link")));
+      M.mode === "solo" ? null : el("button.btn", { type: "button", onclick: () => copy(link) }, M.status === "lobby" ? "Copy invite link" : "Copy watch link")));
 }
 
 async function copy(text) {
@@ -278,8 +278,8 @@ function lobby() {
   if (isContest()) return soloContestLobby();
   const s = M.settings;
   const creator = M.creator_id === myId;
-  const needed = M.mode === "group" ? 3 : 2;
-  const maxPlayers = M.mode === "group" ? 10 : 2;
+  const needed = M.mode === "group" ? 3 : M.mode === "solo" ? 1 : 2;
+  const maxPlayers = M.mode === "group" ? 10 : M.mode === "solo" ? 1 : 2;
   const rows = M.players.map((p) => el("div.lobby-player",
     el("span.who", el("span", { class: `ready-dot${p.ready ? " on" : ""}`, "aria-hidden": "true" }),
       handleEl(p.handle, p.cf_rating),
@@ -772,7 +772,7 @@ function live() {
   parts.push(el("div.stack", problemCards(), el("div.actions",
     isPlayer() && !M.me.forfeited ? el("button.btn.primary", { type: "button", onclick: submitted, title: "Shortcut: S" }, "I submitted") : null,
     el("button.btn.ghost", { type: "button", onclick: toggleTags, "aria-pressed": String(showTags), title: "Shortcut: T" }, showTags ? "Hide tags" : "Show tags"),
-    isPlayer() && !M.me.forfeited ? el("button.btn.ghost.danger", { type: "button", onclick: confirmForfeit }, "Forfeit") : null)));
+    isPlayer() && !M.me.forfeited ? el("button.btn.ghost.danger", { type: "button", onclick: confirmForfeit }, M.mode === "solo" ? "End practice" : "Forfeit") : null)));
   if (isContest()) {
     parts.push(isHost() ? el("div.grid-2.equal.contest-pair", hostRunningPanel(), announcementsPanel()) : announcementsPanel());
   }
@@ -783,7 +783,7 @@ function live() {
 }
 
 async function confirmForfeit() {
-  if (!confirm("Forfeit this match? It counts as a loss.")) return;
+  if (!confirm(M.mode === "solo" ? "End this practice now? Unsolved problems go to your upsolve list." : "Forfeit this match? It counts as a loss.")) return;
   await act("forfeit");
 }
 
@@ -857,6 +857,14 @@ function resultTitle() {
   }
   const top = M.standings.filter((r) => r.place === 1);
   let text;
+  if (M.mode === "solo") {
+    const r = M.standings[0];
+    const total = M.problems.length;
+    const solved = r ? r.solved : 0;
+    const why = { forfeit: "Ended early.", all_solved: "Everything solved.", clinched: "Everything solved.", time: "Time's up." }[M.end_reason];
+    return el("div.stack", el("h2.result-title", solved === total ? `All ${total} solved` : `Solved ${solved} of ${total}`),
+      el("p.muted", why || "", solved < total ? " The rest are in your upsolve list." : ""));
+  }
   const reason = { clinched: "Decided early — nobody could catch up.", forfeit: "Ended by forfeit.", all_solved: "Everything was solved.", host: "Ended early by the host." }[M.end_reason];
   if (isTeam()) {
     const many = M.standings.length > 2;
@@ -895,7 +903,7 @@ function ended() {
   if (isHost() && resultLocked()) parts.push(revealPanel());
   parts.push(ratingChanges());
   parts.push(el("div.actions",
-    isPlayer() && M.mode !== "ranked" && !isContest() ? el("button.btn.primary", { type: "button", onclick: rematch }, M.rematch_code ? "Join rematch" : "Rematch") : null,
+    isPlayer() && M.mode !== "ranked" && !isContest() ? el("button.btn.primary", { type: "button", onclick: rematch }, M.mode === "solo" ? "Practice again" : M.rematch_code ? "Join rematch" : "Rematch") : null,
     isPlayer() && M.mode === "ranked" ? el("a.btn.primary", { href: "/queue" }, "Queue again") : null,
     isContest() ? el("a.btn.primary", { href: "/events" }, "Back to events") : null,
     el("a.btn.ghost", { href: "/" }, "Home")));
