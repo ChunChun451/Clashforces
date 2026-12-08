@@ -114,6 +114,8 @@ export async function mountTopbar(current) {
   if (me.user) {
     if (me.is_admin) right.append(el("a.btn.ghost.icon.admin-link", { href: "/admin", "aria-label": "Admin", title: "Admin", "aria-current": current === "/admin" ? "page" : null }, icon("shield")));
     right.append(
+      el("a.btn.ghost.icon", { href: "/sheets", "aria-label": "Practice sheets", title: "Practice sheets",
+        "aria-current": current === "/sheets" ? "page" : null }, icon("book")),
       el("a.btn.ghost.icon", { href: "/settings", "aria-label": "Settings", title: "Settings", "aria-current": current === "/settings" ? "page" : null }, icon("sliders")),
       el("a.user-pill", { href: `/u/${encodeURIComponent(me.user.handle || "")}`, title: "Your profile" },
         handleEl(me.user.handle, me.user.cf_rating, { link: false }),

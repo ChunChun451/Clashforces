@@ -46,6 +46,12 @@ def parse_problems(result: dict) -> list[Problem]:
     return out
 
 
+def parse_solved_counts(result: dict) -> dict[str, int]:
+    """problemset.problems' problemStatistics: key -> how many people solved it."""
+    return {problem_key(s["contestId"], s["index"]): s.get("solvedCount", 0)
+            for s in result.get("problemStatistics", []) if "contestId" in s}
+
+
 def parse_contests(result: list) -> list[Contest]:
     return [
         Contest(

@@ -47,6 +47,11 @@ CREATE TABLE IF NOT EXISTS problems (
 );
 CREATE INDEX IF NOT EXISTS problems_rating ON problems(rating);
 
+CREATE TABLE IF NOT EXISTS problem_stats (                     -- from problemset.problems
+  key          TEXT PRIMARY KEY,
+  solved_count INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT);  -- e.g. problemset_refreshed_at
 
 -- ---------- per-user Codeforces data ----------
@@ -214,3 +219,13 @@ CREATE TABLE IF NOT EXISTS friends (                           -- one-directiona
 CREATE INDEX IF NOT EXISTS match_players_user ON match_players(user_id);
 CREATE INDEX IF NOT EXISTS match_problems_match ON match_problems(match_id);
 CREATE INDEX IF NOT EXISTS rating_history_user ON rating_history(user_id, created_at);
+
+-- ---------- practice sheets ----------
+CREATE TABLE IF NOT EXISTS sheets (                            -- imported by a user; anyone with the link can view
+  id         INTEGER PRIMARY KEY,
+  owner_id   INTEGER NOT NULL REFERENCES users(id),
+  title      TEXT NOT NULL,
+  sections   TEXT NOT NULL,                      -- JSON [{"title": "800", "problems": ["1850A", ...]}, ...]
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS sheets_owner ON sheets(owner_id);

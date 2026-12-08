@@ -13,7 +13,7 @@ import time
 
 from app import config, db
 from app.cf.client import CFClient, CFError, Lane
-from app.cf.parse import GYM_MIN_ID, is_gym, parse_contests, parse_problems
+from app.cf.parse import GYM_MIN_ID, is_gym, parse_contests, parse_problems, parse_solved_counts
 from app.core.dedup import dup_groups
 from app.models import Contest, Problem
 
@@ -50,6 +50,16 @@ def store_problems(problems: list[Problem]) -> None:
         )
     db.kv_set("problemset_refreshed_at", int(time.time()))
     _invalidate()
+
+
+def store_solved_counts(counts: dict[str, int]) -> None:
+    with db.transaction() as c:
+        c.execute("DELETE FROM problem_stats")
+        c.executemany("INSERT INTO problem_stats(key, solved_count) VALUES (?,?)", list(counts.items()))
+
+
+def solved_counts() -> dict[str, int]:
+    return {r["key"]: r["solved_count"] for r in db.all("SELECT key, solved_count FROM problem_stats")}
 
 
 def load_contests() -> list[Contest]:
@@ -129,6 +139,7 @@ async def refresh_contests(cf: CFClient, lane: Lane = Lane.BACKGROUND) -> None:
 
 async def refresh_problems(cf: CFClient, lane: Lane = Lane.BACKGROUND) -> None:
     result = await cf.call("problemset.problems", lane=lane, timeout=config.CF_LONG_TIMEOUT_S)
+    store_solved_counts(parse_solved_counts(result))
     store_problems(parse_problems(result))
 
 
@@ -140,7 +151,7 @@ async def refresh_loop(cf: CFClient) -> None:
                 lane = Lane.INTERACTIVE if age_s("contests_refreshed_at") == float("inf") else Lane.BACKGROUND
                 await refresh_contests(cf, lane)
             p_age = age_s("problemset_refreshed_at")
-            if p_age >= config.PROBLEMSET_REFRESH_S:
+            if p_age >= config.PROBLEMSET_REFRESH_S or not db.scalar("SELECT 1 FROM problem_stats LIMIT 1"):
                 lane = Lane.INTERACTIVE if p_age >= config.PROBLEMSET_URGENT_AFTER_S else Lane.BACKGROUND
                 await refresh_problems(cf, lane)
         except CFError as e:

@@ -52,11 +52,32 @@ def clean(raw: dict, rules: str, mode: str) -> dict:
     s["handicap"] = clean_handicap(s["handicap"], rules, s, mode)
     s["late_start"] = clean_late_start(s["late_start"], mode)
     s["one_shot"] = clean_one_shot(s["one_shot"], mode)
+    if raw.get("sheet"):
+        s["sheet"] = clean_sheet(raw["sheet"], s, mode)
     if raw.get("sprint"):
         s.update(clean_sprint(raw, rules, s, mode))
     if raw.get("freestyle"):
         s.update(clean_freestyle(rules, s, mode))
     return s
+
+
+def clean_sheet(raw, s: dict, mode: str) -> dict:
+    """Practice from a sheet: {"id": sheet id, "sections": [section indexes]} (none = every section)."""
+    from app import sheets
+    if mode != "solo":
+        raise SettingsError("Sheets are for solo practice.")
+    if s.get("custom_problems"):
+        raise SettingsError("Pick problems from a sheet or from your own list, not both.")
+    sheet = sheets.get(str(raw.get("id") or "")) if isinstance(raw, dict) else None
+    if sheet is None:
+        raise SettingsError("That sheet doesn't exist.")
+    try:
+        sections = sorted({int(i) for i in raw.get("sections") or []})
+    except (TypeError, ValueError):
+        raise SettingsError("Unknown sheet section.")
+    if any(not 0 <= i < len(sheet["sections"]) for i in sections):
+        raise SettingsError("Unknown sheet section.")
+    return {"id": sheet["id"], "sections": sections}
 
 
 def clean_freestyle(rules: str, s: dict, mode: str) -> dict:

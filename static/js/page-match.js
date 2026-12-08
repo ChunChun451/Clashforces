@@ -155,10 +155,15 @@ function settingsSummary(s, wide = false) {
     ["Problems", s.custom_problems ? `Custom: ${s.custom_problems}` : `${s.count} · ${s.rating_min}–${s.rating_max}`],
   ];
   if (s.freestyle) items.splice(1, 1, ["Problems", `${s.count} random (${s.rating_min}–${s.rating_max}) + 1 from each opponent`]);
-  if (!s.custom_problems && s.tags_include.length) items.push(["Tags", s.tags_include.join(", ")]);
-  if (!s.custom_problems && s.tags_avoid.length) items.push(["Avoid", s.tags_avoid.join(", ")]);
-  if (!s.custom_problems && s.since_year) items.push(["From", `${s.since_year} on`]);
-  if (!s.custom_problems && s.avoid_interactive) items.push(["Interactive", "avoided"]);
+  if (s.sheet) {
+    const secs = s.sheet.section_titles.length ? ` · ${s.sheet.section_titles.join(", ")}` : " · all sections";
+    items.splice(1, 1, ["Problems", `${s.count} unsolved from ${s.sheet.title}${secs}`]);
+  }
+  const fromSheet = !!s.sheet;
+  if (!s.custom_problems && !fromSheet && s.tags_include.length) items.push(["Tags", s.tags_include.join(", ")]);
+  if (!s.custom_problems && !fromSheet && s.tags_avoid.length) items.push(["Avoid", s.tags_avoid.join(", ")]);
+  if (!s.custom_problems && !fromSheet && s.since_year) items.push(["From", `${s.since_year} on`]);
+  if (!s.custom_problems && !fromSheet && s.avoid_interactive) items.push(["Interactive", "avoided"]);
   items.push(["Duration", `${s.duration_min} min`]);
   if (s.freeze_min) items.push(["Freeze", `last ${s.freeze_min} min`]);
   if (s.sprint) items.splice(1, 0, ["Per problem", s.sprint_limit_min ? `${s.sprint_limit_min} min, then skipped` : "no time limit"]);

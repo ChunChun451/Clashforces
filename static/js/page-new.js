@@ -30,7 +30,29 @@ const state = {
   duration_min: 60, freeze_min: 0,
   handicap: null, late_start: null, one_shot: [],
   sprint_limit_min: 10,
+  // practice only: problems from a sheet (see /sheets)
+  use_sheet: practice && !params.has("random"), sheet_id: params.get("sheet") || "ladder",
+  sheet_sections: new Set((params.get("sections") || "").split(",").filter(Boolean).map(Number)),
 };
+
+// Sheets for the practice picker: the list, and the chosen sheet with this player's progress.
+let sheetList = null;
+let sheetDetail = null;
+async function loadSheets() {
+  if (!practice) return;
+  try {
+    const r = await api("/api/sheets");
+    sheetList = [...r.builtin, ...r.mine];
+    if (!sheetList.some((s) => s.id === state.sheet_id)) state.sheet_id = sheetList[0] ? sheetList[0].id : null;
+    await loadSheetDetail();
+  } catch { sheetList = []; }
+}
+async function loadSheetDetail() {
+  sheetDetail = null;
+  if (!state.sheet_id) return;
+  try { sheetDetail = await api(`/api/sheets/${state.sheet_id}`); } catch { sheetDetail = null; }
+  state.sheet_sections = new Set([...state.sheet_sections].filter((i) => sheetDetail && i < sheetDetail.sections.length));
+}
 
 if (editCode) {
   const m = await api(`/api/matches/${editCode}`);
@@ -100,7 +122,7 @@ let previewTimer = null;
 function refreshPreview() {
   clearTimeout(previewTimer);
   previewTimer = setTimeout(async () => {
-    if (state.use_custom) { preview.textContent = ""; return; }
+    if (state.use_custom || useSheet()) { preview.textContent = ""; return; }
     try {
       const r = await api("/api/problems/preview", { method: "POST", body: payload().settings });
       preview.className = r.ok ? "small muted" : "small danger";
@@ -123,6 +145,7 @@ async function validateCustom() {
 // Sprint is Lockout with one problem open at a time. Freestyle is ICPC with problems set by the players.
 const realRules = () => (state.rules === "sprint" ? "lockout" : state.rules === "freestyle" ? "icpc" : state.rules);
 const isFreestyle = () => state.rules === "freestyle" && !["team", "solo"].includes(state.mode);
+const useSheet = () => state.mode === "solo" && state.use_sheet;
 const noHandicap = () => ["team", "solo"].includes(state.mode) || state.rules === "sprint" || isFreestyle();
 const SPRINT_LIMITS = [[0, "No limit"], [5, "5 min"], [10, "10 min"], [15, "15 min"], [20, "20 min"], [30, "30 min"]];
 const RULE_TEXT = {
@@ -151,7 +174,8 @@ function payload() {
       tags_include: [...state.tags_include], tags_avoid: [...state.tags_avoid],
       avoid_interactive: state.avoid_interactive,
       since_year: state.since_year,
-      custom_problems: state.use_custom && !isFreestyle() ? state.custom_problems : null,
+      custom_problems: state.use_custom && !useSheet() && !isFreestyle() ? state.custom_problems : null,
+      ...(useSheet() ? { sheet: { id: state.sheet_id, sections: [...state.sheet_sections] } } : {}),
       duration_min: state.duration_min,
       freeze_min: realRules() === "icpc" && state.mode !== "solo" ? state.freeze_min : 0,
       handicap: noHandicap() ? null : state.handicap,
@@ -222,6 +246,32 @@ function render() {
       } }), "Avoid interactive problems"),
     preview);
 
+  const sheetFields = () => {
+    if (sheetList === null) return el("p.small.muted", "Loading sheets…");
+    if (!sheetList.length) return el("p.small.muted", "No sheets yet. ", el("a", { href: "/sheets" }, "Import one"), ".");
+    const secs = sheetDetail ? sheetDetail.sections : [];
+    const chosen = state.sheet_sections;
+    const left = secs.reduce((n, s, i) => n + (chosen.size && !chosen.has(i) ? 0 : s.problems.length - s.solved), 0);
+    return el("div.stack",
+      el("div.row",
+        el("div.field.grow", el("label", { for: "sheet" }, "Sheet"),
+          el("select", { id: "sheet", onchange: async (e) => {
+            state.sheet_id = e.target.value; state.sheet_sections = new Set(); await loadSheetDetail(); render();
+          } }, sheetList.map((s) => el("option", { value: s.id, selected: s.id === state.sheet_id }, `${s.title} · ${s.solved}/${s.total}`)))),
+        el("div.field", el("label", { for: "count" }, "Problems"), numberInput("count", state.count, 1, 10, (v) => { state.count = v; }))),
+      el("div",
+        el("label", "Sections — none picked means all of them"),
+        sheetDetail ? el("div.chips", { role: "group", "aria-label": "Sections" }, secs.map((s, i) => el("button", {
+          type: "button", class: `chip${chosen.has(i) ? " on" : ""}`, "aria-pressed": String(chosen.has(i)),
+          title: `${s.solved} of ${s.problems.length} solved`,
+          onclick: () => { if (chosen.has(i)) chosen.delete(i); else chosen.add(i); render(); },
+        }, `${s.title} · ${s.solved}/${s.problems.length}`))) : el("p.small.muted", "Loading sections…")),
+      el("p", { class: `small ${left ? "muted" : "danger"}` }, left
+        ? `${left} unsolved to pick from. You get ${Math.min(state.count, left)}, easiest first; ones you've solved are skipped.`
+        : "You've solved everything here. Pick other sections."),
+      el("p.small.muted", el("a", { href: "/sheets" }, "Browse sheets or import one"), " (CP-31, your own list, anything with Codeforces links)."));
+  };
+
   const customFields = el("div.stack",
     el("div.field", el("label", { for: "custom" }, "Problem IDs"),
       el("textarea", { id: "custom", placeholder: "2043C, 2051E, 2060D", oninput: (e) => { state.custom_problems = e.target.value; } },
@@ -280,8 +330,13 @@ function render() {
         ? panel("Random problem", null,
           el("p.small.muted", "The same for everyone. Each player also gets one problem from each opponent, set in the lobby."),
           randomFields)
-        : panel("Problems", segmented([[false, "Random"], [true, "My own list"]], state.use_custom, (v) => state.use_custom = v, "Problem source"),
-          state.use_custom ? customFields : randomFields),
+        : state.mode === "solo"
+          ? panel("Problems", segmented([["random", "Random"], ["sheet", "From a sheet"], ["custom", "My own list"]],
+            state.use_sheet ? "sheet" : state.use_custom ? "custom" : "random",
+            (v) => { state.use_sheet = v === "sheet"; state.use_custom = v === "custom"; }, "Problem source"),
+          state.use_sheet ? sheetFields() : state.use_custom ? customFields : randomFields)
+          : panel("Problems", segmented([[false, "Random"], [true, "My own list"]], state.use_custom, (v) => state.use_custom = v, "Problem source"),
+            state.use_custom ? customFields : randomFields),
       panel("Time", null,
         el("div.grid-2",
           el("div.field", el("label", { for: "dur" }, "Duration (minutes)"), numberInput("dur", state.duration_min, 15, 300, (v) => state.duration_min = v)),
@@ -301,3 +356,4 @@ function render() {
 }
 
 render();
+if (practice) loadSheets().then(render);

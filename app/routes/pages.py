@@ -27,6 +27,8 @@ PAGES = {
     "/m/{code}/screen": "screen",
     "/queue": "queue",
     "/upsolve": "upsolve",
+    "/sheets": "sheets",
+    "/sheets/{sheet_id}": "sheets",
     "/friends": "friends",
     "/players": "players",
     "/u/{handle}": "profile",

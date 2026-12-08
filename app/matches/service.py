@@ -10,6 +10,7 @@ from app import clock, config, db
 from app.auth import handles, users
 from app.cf import cache
 from app.cf.client import CFError
+from app.cf.parse import is_gym
 from app.core import custom_list, selection
 from app.core import team as team_core
 from app.core.selection import SelectionError
@@ -93,6 +94,8 @@ def create(user, mode: str, rules: str, raw_settings: dict, rematch_of: int | No
         s = settings_mod.clean(raw_settings, rules, mode)
     except settings_mod.SettingsError as e:
         raise MatchError(str(e))
+    if s.get("sheet"):
+        _check_sheet_left(user, s)
     try:
         code = _insert_match(user["id"], mode, rules, s, rematch_of)
     except locks.LockError as e:
@@ -100,6 +103,14 @@ def create(user, mode: str, rules: str, raw_settings: dict, rematch_of: int | No
     if mode == "solo":
         set_ready(user, code, True)  # nobody to wait for: practice starts right away
     return code
+
+
+def _check_sheet_left(user, s: dict) -> None:
+    from app import sheets
+    sheet = sheets.get(s["sheet"]["id"])
+    solved, _ = sheets.progress_sets(user["id"])
+    if not sheets.candidates(sheet, s["sheet"]["sections"], solved, set(), cache.running_contest_ids()):
+        raise MatchError("You've solved every problem in those sections. Pick other sections.")
 
 
 def _insert_match(creator_id: int, mode: str, rules: str, s: dict, rematch_of: int | None = None,
@@ -598,6 +609,9 @@ def choose_problems(match, players, rng) -> list[tuple]:
     if s.get("freestyle"):
         return _freestyle_problems(s, players, problems, running, touched, exclude, rng)
 
+    if s.get("sheet"):
+        return _sheet_problems(s, players, running, exclude, rng)
+
     if s.get("custom_problems"):
         by_key = {p.key: p for p in problems}
         res = custom_list.check(s["custom_problems"], by_key, running, {})
@@ -625,6 +639,21 @@ def choose_problems(match, players, rng) -> list[tuple]:
     all_touched = set().union(*touched.values()) if touched else set()
     chosen = selection.select(problems, running, all_touched, f, rng, exclude)
     chosen = _plant_lockout(match, s, players, chosen, {p.key: p for p in problems}, rng)
+    pts = selection.lockout_points(len(chosen))
+    return [(None, lab, p.key, pt) for lab, p, pt in zip(selection.labels(len(chosen)), chosen, pts)]
+
+
+def _sheet_problems(s, players, running, exclude, rng) -> list[tuple]:
+    """Solo practice from a sheet: problems the player hasn't solved yet, easiest first."""
+    from app import sheets
+    sheet = sheets.get(s["sheet"]["id"])
+    if sheet is None:
+        raise MatchError("That sheet was deleted.")
+    solved = set().union(*(sheets.progress_sets(p["user_id"])[0] for p in players))
+    chosen = sheets.pick(sheet, s["sheet"]["sections"], s["count"], solved, exclude, running, rng)
+    if not chosen:
+        raise MatchError("You've solved every problem in those sections. Pick other sections.")
+    cache.add_gym([p for p in chosen if is_gym(p.contest_id)])
     pts = selection.lockout_points(len(chosen))
     return [(None, lab, p.key, pt) for lab, p, pt in zip(selection.labels(len(chosen)), chosen, pts)]
 

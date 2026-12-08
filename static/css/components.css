@@ -119,12 +119,12 @@ a.card:active { transform: translateY(1px); }
 /* Mode cards: icon + tag on top, text, and the call to action pinned to the bottom so rows line up. */
 a.card.mode-card, .mode-card { display: grid; grid-template-rows: auto auto 1fr auto; gap: var(--s2); padding: var(--s4) var(--s4) var(--s4); }
 .mode-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); margin-bottom: var(--s2); }
-.mode-card .mode-icon {
+.mode-card .mode-icon, .sheet-card .mode-icon {
   display: grid; place-items: center; width: 36px; height: 36px;
   border-radius: var(--r); border: 1px solid var(--line); background: var(--surface-2); color: var(--accent);
   transition: border-color var(--fast);
 }
-.mode-card .mode-icon svg { width: 18px; height: 18px; }
+.mode-card .mode-icon svg, .sheet-card .mode-icon svg { width: 18px; height: 18px; }
 .mode-tag { font: 500 11px var(--font-mono); color: var(--muted); letter-spacing: .02em; white-space: nowrap; }
 .mode-card h2 { font-size: 15px; }
 .mode-card p { font-size: 13px; line-height: 1.5; color: var(--muted); }
@@ -320,3 +320,26 @@ td.rank { width: 48px; color: var(--muted); }
 .chip.you { height: 18px; padding: 0 6px; font-size: 11px; }
 /* admins only: on phones the admin page is reached from Settings, so the top bar keeps one row */
 @media (max-width: 720px) { .topbar .admin-link { display: none; } }
+
+/* ---------- practice sheets ---------- */
+.progress { flex: 1; height: 6px; min-width: 80px; border-radius: 6px; background: var(--surface-2); overflow: hidden; }
+.progress > span { display: block; height: 100%; background: var(--accent); border-radius: 6px; transition: width 300ms var(--ease); }
+.sheet-progress { display: flex; align-items: center; gap: var(--s3); min-width: 160px; }
+.sheet-progress.big { max-width: 420px; margin-top: var(--s3); }
+.sheet-grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+a.card.sheet-card { display: flex; flex-direction: column; gap: var(--s2); color: inherit; border-bottom: 1px solid var(--line); }
+a.card.sheet-card:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+.sheet-card h2 { font-size: 16px; }
+.sheet-card .sheet-progress { margin-top: auto; padding-top: var(--s2); }
+.sheet-card-top { display: flex; justify-content: space-between; align-items: center; }
+.sheet-section > summary { cursor: pointer; list-style: none; }
+.sheet-section > summary::-webkit-details-marker { display: none; }
+.sheet-section > summary h2::before { content: "▸"; display: inline-block; width: 1.2em; color: var(--muted); transition: transform 150ms; }
+.sheet-section[open] > summary h2::before { transform: rotate(90deg); }
+.sheet-section:not([open]) > summary { border-bottom: 0; }
+.sheet-section .sheet-progress { width: min(260px, 45%); }
+.sheet-mark { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; font-size: 12px; font-weight: 600; }
+.sheet-mark.solved { background: var(--accent-soft); color: var(--accent); }
+.sheet-mark.tried { color: var(--warn); font-size: 20px; }
+tr.is-solved td a { color: var(--muted); }
+.sheet-text { min-height: 180px; font-family: var(--font-mono); font-size: 13px; }

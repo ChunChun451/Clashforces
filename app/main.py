@@ -23,6 +23,7 @@ from app.routes import auth as auth_routes
 from app.routes import matches as match_routes
 from app.routes import queue as queue_routes
 from app.routes import community as community_routes
+from app.routes import sheets as sheet_routes
 from app.routes import users as user_routes
 from app.routes import ws as ws_routes
 from app.ws.hub import hub
@@ -103,6 +104,7 @@ app.include_router(match_routes.router)
 app.include_router(queue_routes.router)
 app.include_router(user_routes.router)
 app.include_router(community_routes.router)
+app.include_router(sheet_routes.router)
 app.include_router(ws_routes.router)
 app.include_router(pages.router)
 app.include_router(admin_routes.router)

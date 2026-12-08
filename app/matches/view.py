@@ -313,11 +313,18 @@ def build(match, viewer: int | None) -> dict:
 PUBLIC_SETTING_KEYS = ("count", "rating_min", "rating_max", "tags_include", "tags_avoid", "avoid_interactive", "since_year",
                        "custom_problems", "duration_min", "freeze_min", "handicap", "team_size", "team_count",
                        "fill", "uneven_ok", "title", "format", "max_players", "description", "sprint",
-                       "sprint_limit_min", "freestyle", "late_start", "one_shot")
+                       "sprint_limit_min", "freestyle", "late_start", "one_shot", "sheet")
 
 
 def public_settings(s: dict) -> dict:
-    return {k: s[k] for k in PUBLIC_SETTING_KEYS if k in s}
+    out = {k: s[k] for k in PUBLIC_SETTING_KEYS if k in s}
+    if out.get("sheet"):
+        from app import sheets
+        sheet = sheets.get(out["sheet"]["id"])
+        titles = [sheet["sections"][i]["title"] for i in out["sheet"]["sections"]
+                  if sheet and i < len(sheet["sections"])]
+        out["sheet"] = {**out["sheet"], "title": sheet["title"] if sheet else "a deleted sheet", "section_titles": titles}
+    return out
 
 
 def rematch_code(match) -> str | None:
