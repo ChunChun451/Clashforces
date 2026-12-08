@@ -92,3 +92,12 @@ def test_sheet_settings_validation(world):  # noqa: F811
     with pytest.raises(settings_mod.SettingsError, match="not both"):
         settings_mod.clean({"sheet": {"id": sid}, "custom_problems": "2000A"}, "icpc", "solo")
     assert settings_mod.clean({"sheet": {"id": "ladder"}}, "lockout", "solo")["sheet"] == {"id": "ladder", "sections": []}
+
+
+def test_cp31_is_built_in():
+    from app import sheets as sh
+    secs = sh.cp31_sections()
+    assert [s["title"] for s in secs] == [str(r) for r in range(800, 2000, 100)]
+    assert all(len(s["problems"]) == 31 and len(set(s["problems"])) == 31 for s in secs)
+    assert "1807G1" in secs[3]["problems"]  # listed upstream as 1807G
+    assert sh.BUILTIN and list(sh.BUILTIN)[0] == "cp31"

@@ -13,6 +13,7 @@ problem counts as solved however it was solved, Div.1/Div.2 copies included.
 import json
 import random
 import re
+from pathlib import Path
 
 from app import clock, db
 from app.cf import cache
@@ -20,6 +21,8 @@ from app.cf.parse import is_gym, problem_url
 from app.core import custom_list
 from app.models import Problem
 
+CP31_ID = "cp31"
+CP31_FILE = Path(__file__).with_name("data") / "cp31.json"
 LADDER_ID = "ladder"
 LADDER_RATINGS = range(800, 2401, 100)
 LADDER_PER_RATING = 30
@@ -70,7 +73,23 @@ def ladder_sections() -> list[dict]:
     return sections
 
 
+_cp31: list[dict] | None = None
+
+
+def cp31_sections() -> list[dict]:
+    """TLE Eliminators' CP-31: 31 problems at each rating from 800 to 1900 (stored in app/data)."""
+    global _cp31
+    if _cp31 is None:
+        _cp31 = json.loads(CP31_FILE.read_text(encoding="utf-8"))
+    return _cp31
+
+
 BUILTIN = {
+    CP31_ID: {
+        "title": "CP-31",
+        "description": "TLE Eliminators' sheet: 31 hand-picked problems at every rating from 800 to 1900.",
+        "source": "https://www.tle-eliminators.com/cp-sheet",
+    },
     LADDER_ID: {
         "title": "Clashforces ladder",
         "description": f"{LADDER_PER_RATING} problems at every rating from {LADDER_RATINGS[0]} to {LADDER_RATINGS[-1]}: "
@@ -172,7 +191,8 @@ def get(sheet_id: str) -> dict | None:
     """{id, title, description, builtin, owner_id, sections} or None."""
     sheet_id = str(sheet_id)
     if sheet_id in BUILTIN:
-        return {"id": sheet_id, **BUILTIN[sheet_id], "builtin": True, "owner_id": None, "sections": ladder_sections()}
+        sections = cp31_sections() if sheet_id == CP31_ID else ladder_sections()
+        return {"id": sheet_id, **BUILTIN[sheet_id], "builtin": True, "owner_id": None, "sections": sections}
     if not sheet_id.isdigit():
         return None
     r = db.one("SELECT s.*, u.handle FROM sheets s LEFT JOIN users u ON u.id = s.owner_id WHERE s.id = ?",
@@ -223,7 +243,7 @@ def detail(sheet: dict, user_id: int | None) -> dict:
         sections.append({"title": s["title"], "problems": items,
                          "solved": sum(1 for i in items if i["state"] == "solved")})
     out = summary(sheet, solved)
-    out.update({"sections": sections, "owner_handle": sheet.get("owner_handle"),
+    out.update({"sections": sections, "owner_handle": sheet.get("owner_handle"), "source": sheet.get("source"),
                 "mine": user_id is not None and sheet.get("owner_id") == user_id})
     return out
 

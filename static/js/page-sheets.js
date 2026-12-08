@@ -50,11 +50,11 @@ function importPanel() {
     el("div.panel-head", el("h2", "Import a sheet")),
     el("div.panel-body.stack",
       el("div.field", el("label", { for: "sheet-title" }, "Name"),
-        el("input", { id: "sheet-title", maxlength: 80, placeholder: "CP-31", value: draft.title, oninput: (e) => { draft.title = e.target.value; } })),
+        el("input", { id: "sheet-title", maxlength: 80, placeholder: "My sheet", value: draft.title, oninput: (e) => { draft.title = e.target.value; } })),
       el("div.field", el("label", { for: "sheet-text" }, "Problems"),
         el("textarea.sheet-text", { id: "sheet-text", placeholder: "Paste problem links or IDs, e.g.\nhttps://codeforces.com/problemset/problem/1850/A\n2043C\n\nLines starting with # make sections (# 800, # Greedy...).\nWithout them, problems are grouped by rating.",
           oninput: (e) => { draft.text = e.target.value; } }, draft.text)),
-      el("p.small.muted", "Copy a whole sheet page (CP-31 or any list with Codeforces links) and paste it here; the problem links are picked out of the page text. Codeforces problems only: CSES and other sites can't be tracked."),
+      el("p.small.muted", "Copy a whole sheet page (any list with Codeforces links) and paste it here; the problem links are picked out of the page text. Codeforces problems only: CSES and other sites can't be tracked."),
       el("div.actions",
         el("button.btn", { type: "button", onclick: () => preview(true) }, "Preview"),
         el("button.btn.ghost", { type: "button", onclick: () => { importing = false; renderList(); } }, "Cancel")),
@@ -76,7 +76,7 @@ function renderList() {
       el("h2.section-title", "Your sheets"),
       list.mine.length ? el("div.card-grid.sheet-grid", list.mine.map(sheetCard))
         : el("div.empty-state.boxed", el("div.empty-icon", icon("book")), el("strong", "No sheets yet"),
-          el("p", "Import CP-31, a list from a friend, or your own problems."),
+          el("p", "Import a list from a friend, a sheet from a blog, or your own problems."),
           importing ? null : el("button.btn.small.primary", { type: "button", onclick: () => { importing = true; renderList(); } }, "Import a sheet")))));
 }
 
@@ -124,7 +124,8 @@ function renderSheet() {
   app.replaceChildren(el("div.page",
     el("div.page-head",
       el("div", el("h1", s.title),
-        el("p.lede", s.description || (s.owner_handle ? `Imported by ${s.owner_handle}.` : "")),
+        el("p.lede", s.description || (s.owner_handle ? `Imported by ${s.owner_handle}.` : ""),
+          s.source ? [" ", el("a", { href: s.source, target: "_blank", rel: "noopener" }, "Original sheet")] : null),
         el("div.sheet-progress.big", bar(s.solved, s.total), el("span.mono", `${s.solved}/${s.total} solved`))),
       el("div.actions",
         me.user ? el("a.btn.primary", { href: `/practice?sheet=${encodeURIComponent(s.id)}` }, "Practise from this sheet") : null,

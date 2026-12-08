@@ -31,7 +31,7 @@ const state = {
   handicap: null, late_start: null, one_shot: [],
   sprint_limit_min: 10,
   // practice only: problems from a sheet (see /sheets)
-  use_sheet: practice && !params.has("random"), sheet_id: params.get("sheet") || "ladder",
+  use_sheet: practice && !params.has("random"), sheet_id: params.get("sheet") || "cp31",
   sheet_sections: new Set((params.get("sections") || "").split(",").filter(Boolean).map(Number)),
 };
 
@@ -269,7 +269,7 @@ function render() {
       el("p", { class: `small ${left ? "muted" : "danger"}` }, left
         ? `${left} unsolved to pick from. You get ${Math.min(state.count, left)}, easiest first; ones you've solved are skipped.`
         : "You've solved everything here. Pick other sections."),
-      el("p.small.muted", el("a", { href: "/sheets" }, "Browse sheets or import one"), " (CP-31, your own list, anything with Codeforces links)."));
+      el("p.small.muted", el("a", { href: "/sheets" }, "Browse sheets or import one"), " (any list with Codeforces links)."));
   };
 
   const customFields = el("div.stack",
